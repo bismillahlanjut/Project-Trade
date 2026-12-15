@@ -25,11 +25,14 @@ import {
   Minimize2,
   AlertOctagon,
   Compass,
+  Sparkles,
+  Scale,
 } from "lucide-react";
 import { useTradeVault } from "@/context/TradeVaultContext";
 import { PatternGroup } from "@/types/trading";
 import { PRO_PATTERNS, ProMarketPattern } from "@/data/proPatterns";
 import { ChartPriceLine, TradingCandleChart } from "@/components/TradingCandleChart";
+import { RealVsTheoryCheatsheet } from "@/components/RealVsTheoryCheatsheet";
 
 const GROUPS: { value: "all" | PatternGroup; label: string }[] = [
   { value: "all", label: "Semua (12)" },
@@ -70,7 +73,7 @@ function buildExecutionLines(pattern: ProMarketPattern): ChartPriceLine[] {
 function PatternsContent() {
   const searchParams = useSearchParams();
   const { state, updatePatternNote } = useTradeVault();
-  const [mode, setMode] = useState<"learn" | "drill">("learn");
+  const [mode, setMode] = useState<"learn" | "cheatsheet" | "drill">("learn");
   const [group, setGroup] = useState<"all" | PatternGroup>("all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>(PRO_PATTERNS[0].id);
@@ -89,7 +92,7 @@ function PatternsContent() {
 
   useEffect(() => {
     const m = searchParams.get("mode");
-    if (m === "drill") setMode("drill");
+    if (m === "drill" || m === "cheatsheet" || m === "learn") setMode(m);
     const id = searchParams.get("id");
     if (id && PRO_PATTERNS.some((p) => p.id === id)) {
       setSelectedId(id);
@@ -184,10 +187,10 @@ function PatternsContent() {
           </p>
         </div>
 
-        <div className="flex rounded-xl border border-slate-800 bg-[#0e131c] p-1 text-xs">
+        <div className="flex flex-wrap rounded-xl border border-slate-800 bg-[#0e131c] p-1 text-xs">
           <button
             onClick={() => setMode("learn")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
               mode === "learn"
                 ? "bg-emerald-500 text-slate-950"
                 : "text-slate-400 hover:text-slate-200"
@@ -197,8 +200,19 @@ function PatternsContent() {
             Buku Pegangan (12 Pola)
           </button>
           <button
+            onClick={() => setMode("cheatsheet")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+              mode === "cheatsheet"
+                ? "bg-sky-400 text-slate-950"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <Scale className="h-3.5 w-3.5" />
+            Real vs Teori & Sesi
+          </button>
+          <button
             onClick={() => setMode("drill")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
               mode === "drill"
                 ? "bg-amber-400 text-slate-950"
                 : "text-slate-400 hover:text-slate-200"
@@ -210,8 +224,29 @@ function PatternsContent() {
         </div>
       </div>
 
-      {mode === "learn" ? (
+      {mode === "cheatsheet" ? (
+        <RealVsTheoryCheatsheet />
+      ) : mode === "learn" ? (
         <>
+          {/* Prinsip Emas Lapangan Strip */}
+          <div className="flex flex-col justify-between gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-2.5">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <p className="text-xs leading-relaxed text-slate-200">
+                <span className="font-bold text-amber-300">Ingat Prinsip Lapangan:</span> Bentuk
+                aslinya tidak pernah sehalus gambar teori — yang kamu baca adalah{" "}
+                <span className="font-semibold text-emerald-300">logika di baliknya</span> (sapuan
+                likuiditas, penolakan ekor, patah struktur), bukan menghafal bentuk sempurna.
+              </p>
+            </div>
+            <button
+              onClick={() => setMode("cheatsheet")}
+              className="shrink-0 self-start rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-[11px] font-semibold text-amber-300 transition hover:bg-amber-500/25 sm:self-auto"
+            >
+              Buka Cheatsheet Real vs Teori →
+            </button>
+          </div>
+
           {/* Filter Tabs + Search */}
           <div className="flex flex-col gap-3 rounded-2xl border border-slate-800/90 bg-[#0e131c] p-3.5 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap gap-1.5">

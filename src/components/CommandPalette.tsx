@@ -70,6 +70,14 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         kind: "tool",
       },
       {
+        id: "tool-cheatsheet",
+        title: "Cheatsheet Chart Real vs Teori & Checklist Skenario Sesi (WIB)",
+        subtitle: "Panduan baca chart asli, jebakan lapangan, dan checklist sesi Asia/London/NY/Crypto",
+        badge: "Cheatsheet",
+        href: "/patterns?mode=cheatsheet",
+        kind: "pattern",
+      },
+      {
         id: "tool-drill",
         title: "Mode Latihan Pola Candle (Quiz / Flashcard)",
         subtitle: "Uji mata membaca arah breakout sebelum reveal chart",
