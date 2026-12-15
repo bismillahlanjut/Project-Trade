@@ -146,6 +146,10 @@ export function TradeVaultProvider({ children }: { children: React.ReactNode }) 
   const updatePatternNote = useCallback((id: string, note: string) => {
     setState((prev) => ({
       ...prev,
+      patternNotes: {
+        ...(prev.patternNotes ?? {}),
+        [id]: note,
+      },
       patterns: prev.patterns.map((p) =>
         p.id === id ? { ...p, personalNote: note } : p
       ),

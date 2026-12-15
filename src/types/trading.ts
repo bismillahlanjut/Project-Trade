@@ -125,4 +125,5 @@ export interface TradeVaultState {
   checklist: ChecklistItem[];
   journal: JournalEntry[];
   notes: PersonalNote[];
+  patternNotes?: Record<string, string>;
 }

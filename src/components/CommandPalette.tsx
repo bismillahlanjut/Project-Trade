@@ -14,6 +14,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useTradeVault } from "@/context/TradeVaultContext";
+import { PRO_PATTERNS } from "@/data/proPatterns";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -87,11 +88,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       kind: "article",
     }));
 
-    const patterns: SearchResult[] = state.patterns.map((p) => ({
+    const patterns: SearchResult[] = PRO_PATTERNS.map((p) => ({
       id: p.id,
       title: p.name,
-      subtitle: `${p.timeframeHint} · Sinyal ${p.signal.toUpperCase()}`,
-      badge: "Pola",
+      subtitle: `${p.timeframeHint} · ${p.role} · Sinyal ${p.signal.toUpperCase()}`,
+      badge: "Pola Pro",
       href: `/patterns?id=${encodeURIComponent(p.id)}`,
       kind: "pattern",
     }));

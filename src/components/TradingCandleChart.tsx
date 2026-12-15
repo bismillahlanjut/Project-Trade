@@ -6,14 +6,27 @@ import {
   ColorType,
   CrosshairMode,
   LineStyle,
+  SeriesMarker,
+  Time,
   createChart,
+  createSeriesMarkers,
 } from "lightweight-charts";
 import { CandlePoint } from "@/types/trading";
+import { PatternMarker } from "@/data/proPatterns";
+
+export interface ChartPriceLine {
+  price: number;
+  label: string;
+  color: string;
+  style?: "solid" | "dashed" | "dotted";
+}
 
 interface TradingCandleChartProps {
   candles: CandlePoint[];
   keyLevel?: number;
   keyLevelLabel?: string;
+  extraLines?: ChartPriceLine[];
+  markers?: PatternMarker[];
   height?: number;
 }
 
@@ -21,7 +34,9 @@ export function TradingCandleChart({
   candles,
   keyLevel,
   keyLevelLabel,
-  height = 310,
+  extraLines = [],
+  markers = [],
+  height = 340,
 }: TradingCandleChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -33,13 +48,13 @@ export function TradingCandleChart({
       width: el.clientWidth,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: "#0b0f17" },
+        background: { type: ColorType.Solid, color: "#0a0e16" },
         textColor: "#94a3b8",
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: "rgba(30, 41, 59, 0.5)" },
-        horzLines: { color: "rgba(30, 41, 59, 0.5)" },
+        vertLines: { color: "rgba(30, 41, 59, 0.45)" },
+        horzLines: { color: "rgba(30, 41, 59, 0.45)" },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
@@ -56,10 +71,12 @@ export function TradingCandleChart({
       },
       rightPriceScale: {
         borderColor: "#1e293b",
+        scaleMargins: { top: 0.12, bottom: 0.12 },
       },
       timeScale: {
         borderColor: "#1e293b",
         timeVisible: false,
+        rightOffset: 3,
       },
     });
 
@@ -85,6 +102,37 @@ export function TradingCandleChart({
       });
     }
 
+    for (const line of extraLines) {
+      candleSeries.createPriceLine({
+        price: line.price,
+        color: line.color,
+        lineWidth: line.style === "solid" ? 2 : 1,
+        lineStyle:
+          line.style === "solid"
+            ? LineStyle.Solid
+            : line.style === "dotted"
+            ? LineStyle.Dotted
+            : LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: line.label,
+      });
+    }
+
+    const validMarkers: SeriesMarker<Time>[] = markers
+      .filter((m) => m.candleIndex >= 0 && m.candleIndex < candles.length)
+      .sort((a, b) => a.candleIndex - b.candleIndex)
+      .map((m) => ({
+        time: candles[m.candleIndex].time as Time,
+        position: m.position,
+        shape: m.shape,
+        color: m.color,
+        text: m.text,
+      }));
+
+    if (validMarkers.length > 0) {
+      createSeriesMarkers(candleSeries, validMarkers);
+    }
+
     chart.timeScale().fitContent();
 
     const observer = new ResizeObserver((entries) => {
@@ -100,12 +148,13 @@ export function TradingCandleChart({
       observer.disconnect();
       chart.remove();
     };
-  }, [candles, keyLevel, keyLevelLabel, height]);
+  }, [candles, keyLevel, keyLevelLabel, extraLines, markers, height]);
 
   return (
     <div
       ref={containerRef}
-      className="w-full overflow-hidden rounded-xl border border-slate-800/90 bg-[#0b0f17]"
+      style={{ height }}
+      className="w-full overflow-hidden rounded-xl border border-slate-800/90 bg-[#0a0e16]"
     />
   );
 }
