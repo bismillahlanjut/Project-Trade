@@ -1,0 +1,18 @@
+{
+  "name": "TradeVault — Forex & Crypto Terminal",
+  "short_name": "TradeVault",
+  "description": "Personal All-in-One Forex & Crypto Analysis, Playbook, Candlestick Lab, Risk Calculator & Trading Journal",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
