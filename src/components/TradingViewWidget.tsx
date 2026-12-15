@@ -5,15 +5,15 @@ import React, { useEffect, useRef } from "react";
 interface TradingViewChartProps {
   symbol: string;
   interval?: string;
-  height?: number;
   hideSideToolbar?: boolean;
+  className?: string;
 }
 
 export function TradingViewChart({
   symbol,
   interval = "15",
-  height = 540,
   hideSideToolbar = false,
+  className = "",
 }: TradingViewChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -36,6 +36,8 @@ export function TradingViewChart({
     script.async = true;
     script.innerHTML = JSON.stringify({
       autosize: true,
+      width: "100%",
+      height: "100%",
       symbol,
       interval,
       timezone: "Asia/Jakarta",
@@ -43,8 +45,9 @@ export function TradingViewChart({
       style: "1",
       locale: "en",
       backgroundColor: "#0b0f17",
-      gridColor: "rgba(30, 41, 59, 0.35)",
+      gridColor: "rgba(30, 41, 59, 0.3)",
       allow_symbol_change: true,
+      withdateranges: true,
       calendar: false,
       hide_side_toolbar: hideSideToolbar,
       hide_top_toolbar: false,
@@ -61,15 +64,14 @@ export function TradingViewChart({
 
   return (
     <div
-      className="tradingview-widget-container w-full overflow-hidden rounded-xl border border-slate-800/90 bg-[#0b0f17]"
-      style={{ height }}
+      className={`tv-chart-host tradingview-widget-container h-full w-full overflow-hidden bg-[#0b0f17] ${className}`}
       ref={containerRef}
     />
   );
 }
 
 const DEFAULT_TICKERS = [
-  { proName: "OANDA:XAUUSD", title: "XAUUSD (Gold)" },
+  { proName: "OANDA:XAUUSD", title: "XAUUSD" },
   { proName: "COINBASE:BTCUSD", title: "BTCUSD" },
   { proName: "COINBASE:ETHUSD", title: "ETHUSD" },
   { proName: "COINBASE:SOLUSD", title: "SOLUSD" },
@@ -100,8 +102,8 @@ export function TradingViewTickerTape() {
     script.innerHTML = JSON.stringify({
       symbols: DEFAULT_TICKERS,
       showSymbolLogo: true,
-      isTransparent: true,
-      displayMode: "adaptive",
+      isTransparent: false,
+      displayMode: "compact",
       colorTheme: "dark",
       locale: "en",
     });
@@ -116,7 +118,7 @@ export function TradingViewTickerTape() {
   return (
     <div
       ref={containerRef}
-      className="tradingview-widget-container min-h-[46px] w-full overflow-hidden rounded-2xl border border-slate-800/90 bg-[#0e131c]"
+      className="tv-ticker-host tradingview-widget-container h-[46px] w-full overflow-hidden rounded-xl border border-slate-800/90 bg-[#131722]"
     />
   );
 }
