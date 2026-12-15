@@ -16,6 +16,7 @@ import {
   Menu,
   X,
   Activity,
+  LineChart,
 } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
 import { BackupModal } from "./BackupModal";
@@ -23,6 +24,7 @@ import { useTradeVault } from "@/context/TradeVaultContext";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", shortLabel: "Home", icon: LayoutDashboard },
+  { href: "/charts", label: "Live Chart (XAU & BTC)", shortLabel: "Chart", icon: LineChart },
   { href: "/playbook", label: "Playbook & Teknik", shortLabel: "Playbook", icon: BookOpen },
   { href: "/patterns", label: "Pola Market & Candle", shortLabel: "Pola", icon: CandlestickChart },
   { href: "/fundamental", label: "Fundamental Hub", shortLabel: "Makro", icon: Globe2 },
@@ -31,7 +33,7 @@ const NAV_ITEMS = [
   { href: "/notes", label: "Catatan Pribadi", shortLabel: "Catatan", icon: NotebookPen },
 ];
 
-const MOBILE_PRIMARY = [NAV_ITEMS[0], NAV_ITEMS[1], NAV_ITEMS[2], NAV_ITEMS[4], NAV_ITEMS[5]];
+const MOBILE_PRIMARY = [NAV_ITEMS[0], NAV_ITEMS[1], NAV_ITEMS[2], NAV_ITEMS[5], NAV_ITEMS[6]];
 
 function getMarketSessionInfo(now: Date) {
   // WIB = UTC + 7

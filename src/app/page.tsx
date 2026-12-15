@@ -78,15 +78,22 @@ export default function DashboardPage() {
 
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/tools?tab=checklist"
+              href="/charts"
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
             >
-              <CheckSquare className="h-3.5 w-3.5" />
+              <TrendingUp className="h-3.5 w-3.5" />
+              Live Chart XAU & BTC
+            </Link>
+            <Link
+              href="/tools?tab=checklist"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/70 px-3.5 py-2 text-xs font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-slate-800"
+            >
+              <CheckSquare className="h-3.5 w-3.5 text-emerald-400" />
               Pre-Trade Checklist
             </Link>
             <Link
               href="/tools"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/70 px-3.5 py-2 text-xs font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-slate-800"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0e131c] px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:border-slate-700"
             >
               <Calculator className="h-3.5 w-3.5 text-amber-400" />
               Kalkulator Lot & Risk

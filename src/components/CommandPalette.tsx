@@ -45,6 +45,14 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const allItems = useMemo<SearchResult[]>(() => {
     const tools: SearchResult[] = [
       {
+        id: "tool-charts",
+        title: "Live Chart Real-Time (XAUUSD & BTCUSD)",
+        subtitle: "Chart TradingView real-time split-screen & watchlist Forex + Crypto",
+        badge: "LIVE",
+        href: "/charts",
+        kind: "pattern",
+      },
+      {
         id: "tool-calc",
         title: "Kalkulator Lot Forex & Position Size Crypto",
         subtitle: "Hitung lot, margin, leverage, dan R:R sebelum entry",
