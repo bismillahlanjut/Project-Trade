@@ -30,14 +30,6 @@ const WATCHLIST = [
   { label: "DXY", symbol: "TVC:DXY", market: "MAKRO" },
 ];
 
-const TIMEFRAMES = [
-  { label: "5m", value: "5" },
-  { label: "15m", value: "15" },
-  { label: "1H", value: "60" },
-  { label: "4H", value: "240" },
-  { label: "1D", value: "D" },
-];
-
 type LayoutMode = "split-h" | "split-v" | "single";
 type FullscreenTarget = null | "workspace" | "primary" | "secondary";
 
@@ -46,7 +38,6 @@ export default function LiveChartsPage() {
   const [layout, setLayout] = useState<LayoutMode>("split-h");
   const [primarySymbol, setPrimarySymbol] = useState("OANDA:XAUUSD");
   const [secondarySymbol, setSecondarySymbol] = useState("COINBASE:BTCUSD");
-  const [interval, setInterval] = useState("15");
   const [showDrawingTools, setShowDrawingTools] = useState(true);
   const [showTicker, setShowTicker] = useState(true);
   const [customInput, setCustomInput] = useState("");
@@ -165,25 +156,8 @@ export default function LiveChartsPage() {
           </form>
         </div>
 
-        {/* Right: Timeframe + Layout + Fullscreen + Quick Tools */}
+        {/* Right: Layout + Fullscreen + Quick Tools */}
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* Timeframe Pills */}
-          <div className="flex rounded-lg border border-slate-800 bg-[#090d14] p-0.5">
-            {TIMEFRAMES.map((tf) => (
-              <button
-                key={tf.value}
-                onClick={() => setInterval(tf.value)}
-                className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold transition ${
-                  interval === tf.value
-                    ? "bg-amber-400 text-slate-950"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                {tf.label}
-              </button>
-            ))}
-          </div>
-
           {/* Layout Switcher (hidden while single-panel fullscreen is active) */}
           {fullscreenTarget !== "primary" && fullscreenTarget !== "secondary" && (
             <div className="flex rounded-lg border border-slate-800 bg-[#090d14] p-0.5">
@@ -345,7 +319,6 @@ export default function LiveChartsPage() {
               <div className="absolute inset-0">
                 <TradingViewChart
                   symbol={primarySymbol}
-                  interval={interval}
                   hideSideToolbar={!showDrawingTools}
                 />
               </div>
@@ -374,7 +347,6 @@ export default function LiveChartsPage() {
               <div className="absolute inset-0">
                 <TradingViewChart
                   symbol={secondarySymbol}
-                  interval={interval}
                   hideSideToolbar={!showDrawingTools}
                 />
               </div>
@@ -417,7 +389,6 @@ export default function LiveChartsPage() {
                 <div className="absolute inset-0">
                   <TradingViewChart
                     symbol={primarySymbol}
-                    interval={interval}
                     hideSideToolbar={!showDrawingTools}
                   />
                 </div>
@@ -452,7 +423,6 @@ export default function LiveChartsPage() {
                 <div className="absolute inset-0">
                   <TradingViewChart
                     symbol={secondarySymbol}
-                    interval={interval}
                     hideSideToolbar={!showDrawingTools}
                   />
                 </div>
