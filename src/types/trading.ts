@@ -95,6 +95,8 @@ export interface JournalEntry {
   beforeNote: string;
   afterNote: string;
   chartUrl?: string;
+  beforeImage?: string;
+  afterImage?: string;
 }
 
 export interface PersonalNote {

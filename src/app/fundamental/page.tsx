@@ -11,9 +11,17 @@ import {
   X,
   Flame,
   Info,
+  CalendarClock,
+  Globe2,
+  Grid2x2,
 } from "lucide-react";
 import { useTradeVault } from "@/context/TradeVaultContext";
 import { BiasType, FundamentalItem, SingleMarket } from "@/types/trading";
+import {
+  TradingViewEconomicCalendar,
+  TradingViewForexHeatmap,
+} from "@/components/TradingViewFundamentalWidgets";
+import { CorrelationGuard } from "@/components/CorrelationGuard";
 
 const MACRO_CHEATSHEET = [
   {
@@ -38,12 +46,13 @@ const MACRO_CHEATSHEET = [
 
 export default function FundamentalPage() {
   const { state, upsertFundamental, deleteFundamental } = useTradeVault();
+  const [activeTab, setActiveTab] = useState<"calendar" | "bias" | "correlation">("calendar");
+  const [highImpactOnly, setHighImpactOnly] = useState(true);
   const [filter, setFilter] = useState<"all" | SingleMarket>("all");
   const [editing, setEditing] = useState<FundamentalItem | null>(null);
 
   const items = useMemo(
-    () =>
-      state.fundamentals.filter((f) => (filter === "all" ? true : f.market === filter)),
+    () => state.fundamentals.filter((f) => (filter === "all" ? true : f.market === filter)),
     [state.fundamentals, filter]
   );
 
@@ -83,150 +92,251 @@ export default function FundamentalPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+    <div className="space-y-5">
+      {/* Header + Tabs */}
+      <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
         <div>
           <h1 className="text-xl font-bold text-slate-100">
-            Fundamental Hub (Forex & Crypto)
+            Fundamental Hub — Kalender News, Bias Makro & Korelasi
           </h1>
           <p className="text-xs text-slate-400">
-            Rangkum bias makro, katalis ekonomi, dan level kunci. Klik badge bias untuk ubah cepat.
+            Cek jadwal berita High-Impact sebelum entry, kelola bias aset, dan cegah double-risk
+            korelasi.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-xl border border-slate-800 bg-[#0e131c] p-1 text-xs">
-            {(["all", "forex", "crypto"] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setFilter(m)}
-                className={`rounded-lg px-3 py-1 font-medium capitalize transition ${
-                  filter === m
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                {m === "all" ? "Semua" : m}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap rounded-xl border border-slate-800 bg-[#0e131c] p-1 text-xs">
           <button
-            onClick={openNew}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+            onClick={() => setActiveTab("calendar")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+              activeTab === "calendar"
+                ? "bg-emerald-500 text-slate-950"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
           >
-            <Plus className="h-4 w-4" />
-            Tambah Aset
+            <CalendarClock className="h-3.5 w-3.5" />
+            Kalender Ekonomi Live
+          </button>
+          <button
+            onClick={() => setActiveTab("bias")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+              activeTab === "bias"
+                ? "bg-emerald-500 text-slate-950"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <Globe2 className="h-3.5 w-3.5" />
+            Bias Makro ({state.fundamentals.length})
+          </button>
+          <button
+            onClick={() => setActiveTab("correlation")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+              activeTab === "correlation"
+                ? "bg-emerald-500 text-slate-950"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <Grid2x2 className="h-3.5 w-3.5" />
+            Korelasi & Heatmap
           </button>
         </div>
       </div>
 
-      {/* Bias Cards Grid */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {items.map((item) => (
-          <div
-            key={item.id}
-            className="flex flex-col justify-between rounded-2xl border border-slate-800/90 bg-[#0e131c] p-4 transition hover:border-slate-700"
-          >
-            <div>
-              <div className="mb-2.5 flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-bold text-slate-100">{item.asset}</h2>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-400">
-                      {item.market}
-                    </span>
-                    {item.impact === "high" && (
-                      <span className="inline-flex items-center gap-0.5 rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-300">
-                        <Flame className="h-2.5 w-2.5" /> HIGH
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs font-medium text-amber-300">{item.catalyst}</p>
-                </div>
-
-                <button
-                  onClick={() => cycleBias(item)}
-                  title="Klik untuk ganti bias (Bullish / Neutral / Bearish)"
-                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-mono text-xs font-bold uppercase transition ${
-                    item.bias === "bullish"
-                      ? "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25"
-                      : item.bias === "bearish"
-                      ? "bg-rose-500/15 text-rose-400 ring-1 ring-rose-500/30 hover:bg-rose-500/25"
-                      : "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30 hover:bg-amber-500/25"
-                  }`}
-                >
-                  {item.bias === "bullish" && <TrendingUp className="h-3.5 w-3.5" />}
-                  {item.bias === "bearish" && <TrendingDown className="h-3.5 w-3.5" />}
-                  {item.bias === "neutral" && <Minus className="h-3.5 w-3.5" />}
-                  {item.bias}
-                </button>
-              </div>
-
-              <p className="text-xs leading-relaxed text-slate-300">{item.summary}</p>
-
-              <div className="mt-3 space-y-1.5 rounded-xl border border-slate-800/80 bg-[#090d14] p-3 text-xs">
-                <p className="text-slate-400">
-                  <span className="font-semibold text-slate-200">Indikator Kunci:</span>{" "}
-                  {item.keyMetrics}
-                </p>
-                <p className="font-mono text-[11px] text-emerald-300">
-                  <span className="font-sans font-semibold text-slate-200">Level Pantau:</span>{" "}
-                  {item.watchLevels}
-                </p>
-              </div>
+      {/* TAB 1: REAL-TIME ECONOMIC CALENDAR */}
+      {activeTab === "calendar" && (
+        <div className="space-y-4">
+          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/5 p-4 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-2.5">
+              <Flame className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+              <p className="text-xs leading-relaxed text-slate-200">
+                <span className="font-bold text-amber-300">SOP Anti-Slippage News:</span> Hindari
+                membuka posisi baru{" "}
+                <span className="font-mono font-bold text-white">15–30 menit sebelum</span> rilis
+                berita High-Impact USD (CPI, NFP, FOMC, PPI, Retail Sales). Tunggu 15 menit setelah
+                rilis hingga spread stabil.
+              </p>
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-slate-800/70 pt-2.5 text-[11px] text-slate-500">
-              <span>Update: {item.updatedAt}</span>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setEditing(item)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  onClick={() => deleteFundamental(item.id)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-400"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
+            <div className="flex shrink-0 rounded-xl border border-slate-800 bg-[#0e131c] p-0.5 text-xs">
+              <button
+                onClick={() => setHighImpactOnly(true)}
+                className={`rounded-lg px-3 py-1 font-semibold transition ${
+                  highImpactOnly ? "bg-rose-500/20 text-rose-300" : "text-slate-400"
+                }`}
+              >
+                Med & High Impact
+              </button>
+              <button
+                onClick={() => setHighImpactOnly(false)}
+                className={`rounded-lg px-3 py-1 font-semibold transition ${
+                  !highImpactOnly ? "bg-emerald-500/20 text-emerald-300" : "text-slate-400"
+                }`}
+              >
+                Semua News
+              </button>
             </div>
           </div>
-        ))}
-      </div>
 
-      {/* Cheat Sheet Makro */}
-      <section className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-5">
-        <div className="mb-3 flex items-center gap-2">
-          <Info className="h-4 w-4 text-sky-400" />
-          <h2 className="text-sm font-bold text-slate-100">
-            Panduan Cepat Membaca Fundamental (Cheatsheet)
-          </h2>
+          <div className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-3">
+            <TradingViewEconomicCalendar highImpactOnly={highImpactOnly} height={620} />
+          </div>
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {MACRO_CHEATSHEET.map((block) => (
-            <div
-              key={block.market}
-              className="rounded-xl border border-slate-800/80 bg-[#090d14] p-4"
-            >
-              <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                {block.market}
-              </span>
-              <h3 className="mt-2 text-xs font-bold text-slate-100">{block.title}</h3>
-              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-300">
-                {block.items.map((line, i) => (
-                  <li key={i} className="flex gap-2">
-                    <span className="text-emerald-400">•</span>
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
+      )}
+
+      {/* TAB 2: PERSONAL MACRO BIAS TRACKER + CHEATSHEET */}
+      {activeTab === "bias" && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex rounded-xl border border-slate-800 bg-[#0e131c] p-1 text-xs">
+              {(["all", "forex", "crypto"] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setFilter(m)}
+                  className={`rounded-lg px-3 py-1 font-medium capitalize transition ${
+                    filter === m
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {m === "all" ? "Semua" : m}
+                </button>
+              ))}
             </div>
-          ))}
+            <button
+              onClick={openNew}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+            >
+              <Plus className="h-4 w-4" />
+              Tambah Aset
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {items.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between rounded-2xl border border-slate-800/90 bg-[#0e131c] p-4 transition hover:border-slate-700"
+              >
+                <div>
+                  <div className="mb-2.5 flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-base font-bold text-slate-100">{item.asset}</h2>
+                        <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] uppercase text-slate-400">
+                          {item.market}
+                        </span>
+                        {item.impact === "high" && (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-300">
+                            <Flame className="h-2.5 w-2.5" /> HIGH
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs font-medium text-amber-300">{item.catalyst}</p>
+                    </div>
+
+                    <button
+                      onClick={() => cycleBias(item)}
+                      title="Klik untuk ganti bias (Bullish / Neutral / Bearish)"
+                      className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 font-mono text-xs font-bold uppercase transition ${
+                        item.bias === "bullish"
+                          ? "bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30 hover:bg-emerald-500/25"
+                          : item.bias === "bearish"
+                          ? "bg-rose-500/15 text-rose-400 ring-1 ring-rose-500/30 hover:bg-rose-500/25"
+                          : "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30 hover:bg-amber-500/25"
+                      }`}
+                    >
+                      {item.bias === "bullish" && <TrendingUp className="h-3.5 w-3.5" />}
+                      {item.bias === "bearish" && <TrendingDown className="h-3.5 w-3.5" />}
+                      {item.bias === "neutral" && <Minus className="h-3.5 w-3.5" />}
+                      {item.bias}
+                    </button>
+                  </div>
+
+                  <p className="text-xs leading-relaxed text-slate-300">{item.summary}</p>
+
+                  <div className="mt-3 space-y-1.5 rounded-xl border border-slate-800/80 bg-[#090d14] p-3 text-xs">
+                    <p className="text-slate-400">
+                      <span className="font-semibold text-slate-200">Indikator Kunci:</span>{" "}
+                      {item.keyMetrics}
+                    </p>
+                    <p className="font-mono text-[11px] text-emerald-300">
+                      <span className="font-sans font-semibold text-slate-200">Level Pantau:</span>{" "}
+                      {item.watchLevels}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between border-t border-slate-800/70 pt-2.5 text-[11px] text-slate-500">
+                  <span>Update: {item.updatedAt}</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => setEditing(item)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => deleteFundamental(item.id)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/15 hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <section className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-5">
+            <div className="mb-3 flex items-center gap-2">
+              <Info className="h-4 w-4 text-sky-400" />
+              <h2 className="text-sm font-bold text-slate-100">
+                Panduan Cepat Membaca Fundamental (Cheatsheet)
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {MACRO_CHEATSHEET.map((block) => (
+                <div
+                  key={block.market}
+                  className="rounded-xl border border-slate-800/80 bg-[#090d14] p-4"
+                >
+                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                    {block.market}
+                  </span>
+                  <h3 className="mt-2 text-xs font-bold text-slate-100">{block.title}</h3>
+                  <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-300">
+                    {block.items.map((line, i) => (
+                      <li key={i} className="flex gap-2">
+                        <span className="text-emerald-400">•</span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
-      </section>
+      )}
+
+      {/* TAB 3: CORRELATION GUARD & LIVE FOREX HEATMAP */}
+      {activeTab === "correlation" && (
+        <div className="space-y-5">
+          <CorrelationGuard />
+          <div className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-4">
+            <div className="mb-3">
+              <h3 className="text-sm font-bold text-slate-100">
+                Live Forex Currency Strength Heatmap
+              </h3>
+              <p className="text-xs text-slate-400">
+                Pasangkan mata uang terkuat (hijau dominan) melawan mata uang terlemah (merah
+                dominan).
+              </p>
+            </div>
+            <TradingViewForexHeatmap height={420} />
+          </div>
+        </div>
+      )}
 
       {/* Edit Modal */}
       {editing && (

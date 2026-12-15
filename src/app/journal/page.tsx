@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Plus,
   Trash2,
@@ -9,10 +9,14 @@ import {
   ExternalLink,
   Brain,
   BarChart3,
+  ImagePlus,
+  ZoomIn,
 } from "lucide-react";
 import { useTradeVault } from "@/context/TradeVaultContext";
 import { JournalEntry, SingleMarket, TradeDirection, TradeResult } from "@/types/trading";
 import { EquityCurveChart } from "@/components/EquityCurveChart";
+import { JournalCalendarHeatmap } from "@/components/JournalCalendarHeatmap";
+import { compressImageToDataUrl } from "@/utils/imageCompress";
 
 const EMOTIONS: JournalEntry["emotion"][] = [
   "Disiplin",
@@ -25,9 +29,15 @@ const EMOTIONS: JournalEntry["emotion"][] = [
 export default function JournalPage() {
   const { state, upsertJournal, deleteJournal } = useTradeVault();
   const [marketFilter, setMarketFilter] = useState<"all" | SingleMarket>("all");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [editing, setEditing] = useState<JournalEntry | null>(null);
+  const [lightbox, setLightbox] = useState<{ src: string; title: string } | null>(null);
+  const [imgStatus, setImgStatus] = useState<string | null>(null);
 
-  const filtered = useMemo(
+  const beforeFileRef = useRef<HTMLInputElement | null>(null);
+  const afterFileRef = useRef<HTMLInputElement | null>(null);
+
+  const marketFiltered = useMemo(
     () =>
       state.journal
         .filter((j) => (marketFilter === "all" ? true : j.market === marketFilter))
@@ -35,16 +45,23 @@ export default function JournalPage() {
     [state.journal, marketFilter]
   );
 
+  const displayedEntries = useMemo(
+    () =>
+      selectedDate
+        ? marketFiltered.filter((j) => j.date === selectedDate)
+        : marketFiltered,
+    [marketFiltered, selectedDate]
+  );
+
   const analytics = useMemo(() => {
-    const total = filtered.length;
-    const wins = filtered.filter((j) => j.result === "WIN").length;
-    const netR = filtered.reduce((acc, j) => acc + j.rMultiple, 0);
-    const netUsd = filtered.reduce((acc, j) => acc + j.pnlUsd, 0);
+    const total = marketFiltered.length;
+    const wins = marketFiltered.filter((j) => j.result === "WIN").length;
+    const netR = marketFiltered.reduce((acc, j) => acc + j.rMultiple, 0);
+    const netUsd = marketFiltered.reduce((acc, j) => acc + j.pnlUsd, 0);
     const winrate = total ? Math.round((wins / total) * 100) : 0;
 
-    // Emotion breakdown
     const emotionMap = new Map<string, { count: number; netR: number; netUsd: number }>();
-    for (const j of filtered) {
+    for (const j of marketFiltered) {
       const cur = emotionMap.get(j.emotion) ?? { count: 0, netR: 0, netUsd: 0 };
       cur.count += 1;
       cur.netR += j.rMultiple;
@@ -52,9 +69,8 @@ export default function JournalPage() {
       emotionMap.set(j.emotion, cur);
     }
 
-    // Strategy breakdown
     const stratMap = new Map<string, { count: number; wins: number; netR: number }>();
-    for (const j of filtered) {
+    for (const j of marketFiltered) {
       const key = j.strategy || "Lainnya";
       const cur = stratMap.get(key) ?? { count: 0, wins: 0, netR: 0 };
       cur.count += 1;
@@ -72,12 +88,13 @@ export default function JournalPage() {
       emotions: Array.from(emotionMap.entries()),
       strategies: Array.from(stratMap.entries()),
     };
-  }, [filtered]);
+  }, [marketFiltered]);
 
   const openNew = () => {
+    setImgStatus(null);
     setEditing({
       id: `jrn-${Date.now()}`,
-      date: new Date().toISOString().slice(0, 10),
+      date: selectedDate ?? new Date().toISOString().slice(0, 10),
       market: marketFilter === "all" ? "forex" : marketFilter,
       pair: marketFilter === "crypto" ? "BTCUSDT" : "XAUUSD",
       direction: "LONG",
@@ -96,14 +113,46 @@ export default function JournalPage() {
       beforeNote: "",
       afterNote: "",
       chartUrl: "",
+      beforeImage: undefined,
+      afterImage: undefined,
     });
+  };
+
+  const attachCompressedImage = async (slot: "beforeImage" | "afterImage", blob: Blob) => {
+    try {
+      const { dataUrl, sizeKb } = await compressImageToDataUrl(blob, 1000, 0.72);
+      setEditing((prev) => (prev ? { ...prev, [slot]: dataUrl } : prev));
+      setImgStatus(
+        `Screenshot ${slot === "beforeImage" ? "Before" : "After"} dikompres (${sizeKb} KB).`
+      );
+    } catch {
+      setImgStatus("Gagal memproses gambar. Coba file PNG/JPG/WebP lain.");
+    }
+  };
+
+  const handlePasteSlot = async (
+    slot: "beforeImage" | "afterImage",
+    e: React.ClipboardEvent
+  ) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        e.preventDefault();
+        const file = item.getAsFile();
+        if (file) await attachCompressedImage(slot, file);
+        return;
+      }
+    }
   };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing || !editing.pair.trim()) return;
     const computedR =
-      editing.riskUsd > 0 ? Number((editing.pnlUsd / editing.riskUsd).toFixed(2)) : editing.rMultiple;
+      editing.riskUsd > 0
+        ? Number((editing.pnlUsd / editing.riskUsd).toFixed(2))
+        : editing.rMultiple;
     const result: TradeResult =
       editing.pnlUsd > 0 ? "WIN" : editing.pnlUsd < 0 ? "LOSS" : "BE";
     upsertJournal({
@@ -120,9 +169,12 @@ export default function JournalPage() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-xl font-bold text-slate-100">Jurnal Trading & Analitik</h1>
+          <h1 className="text-xl font-bold text-slate-100">
+            Jurnal Trading, Kalender P&amp;L &amp; Analitik
+          </h1>
           <p className="text-xs text-slate-400">
-            Catat setiap trade Forex & Crypto beserta alasan Before/After dan kondisi psikologi.
+            Pantau kalender performa harian, paste screenshot chart (`Ctrl + V`), dan audit dampak
+            emosi.
           </p>
         </div>
 
@@ -152,92 +204,96 @@ export default function JournalPage() {
         </div>
       </div>
 
-      {/* Analytics Row */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-4 lg:col-span-7">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
+      {/* Calendar Heatmap (TradeZella style) + Analytics */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="xl:col-span-7">
+          <JournalCalendarHeatmap
+            entries={marketFiltered}
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+          />
+        </div>
+
+        <div className="space-y-4 xl:col-span-5">
+          <div className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-4">
+            <div className="mb-2 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-100">Equity Curve (R-Multiple)</h2>
-              <p className="font-mono text-xs text-slate-400">
-                Winrate <span className="text-slate-100">{analytics.winrate}%</span> · Net{" "}
+              <span className="font-mono text-xs text-slate-400">
+                WR <span className="font-bold text-slate-100">{analytics.winrate}%</span> ·{" "}
                 <span className={analytics.netR >= 0 ? "text-emerald-400" : "text-rose-400"}>
                   {analytics.netR >= 0 ? "+" : ""}
                   {analytics.netR.toFixed(2)}R
-                </span>{" "}
-                ({analytics.netUsd >= 0 ? "+$" : "-$"}
-                {Math.abs(analytics.netUsd)})
-              </p>
+                </span>
+              </span>
             </div>
+            <EquityCurveChart entries={marketFiltered} height={175} mode="r" />
           </div>
-          <EquityCurveChart entries={filtered} height={210} mode="r" />
-        </div>
 
-        <div className="space-y-4 lg:col-span-5">
-          {/* Emotion Cost Breakdown */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-4">
-            <div className="mb-2.5 flex items-center gap-2">
-              <Brain className="h-4 w-4 text-amber-400" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                Dampak Psikologi & Emosi
-              </h3>
-            </div>
-            <div className="space-y-2">
-              {analytics.emotions.length === 0 ? (
-                <p className="text-xs text-slate-500">Belum ada data.</p>
-              ) : (
-                analytics.emotions.map(([emotion, data]) => (
-                  <div
-                    key={emotion}
-                    className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-[#090d14] px-3 py-2 text-xs"
-                  >
-                    <div>
-                      <span className="font-semibold text-slate-200">{emotion}</span>
-                      <span className="ml-2 text-[11px] text-slate-500">{data.count} trade</span>
-                    </div>
-                    <span
-                      className={`font-mono font-bold ${
-                        data.netR >= 0 ? "text-emerald-400" : "text-rose-400"
-                      }`}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-2">
+            {/* Emotion Cost Breakdown */}
+            <div className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-4">
+              <div className="mb-2.5 flex items-center gap-2">
+                <Brain className="h-4 w-4 text-amber-400" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                  Dampak Emosi
+                </h3>
+              </div>
+              <div className="space-y-1.5">
+                {analytics.emotions.length === 0 ? (
+                  <p className="text-xs text-slate-500">Belum ada data.</p>
+                ) : (
+                  analytics.emotions.map(([emotion, data]) => (
+                    <div
+                      key={emotion}
+                      className="flex items-center justify-between rounded-lg border border-slate-800/80 bg-[#090d14] px-2.5 py-1.5 text-xs"
                     >
-                      {data.netR >= 0 ? "+" : ""}
-                      {data.netR.toFixed(2)}R
-                    </span>
-                  </div>
-                ))
-              )}
+                      <span className="truncate font-medium text-slate-200">
+                        {emotion} <span className="text-[10px] text-slate-500">({data.count})</span>
+                      </span>
+                      <span
+                        className={`font-mono font-bold ${
+                          data.netR >= 0 ? "text-emerald-400" : "text-rose-400"
+                        }`}
+                      >
+                        {data.netR >= 0 ? "+" : ""}
+                        {data.netR.toFixed(1)}R
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
-          </div>
 
-          {/* Strategy Breakdown */}
-          <div className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-4">
-            <div className="mb-2.5 flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-sky-400" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                Performa per Strategi
-              </h3>
-            </div>
-            <div className="space-y-2">
-              {analytics.strategies.map(([strat, data]) => (
-                <div
-                  key={strat}
-                  className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-[#090d14] px-3 py-2 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-200">{strat}</p>
-                    <p className="text-[11px] text-slate-500">
-                      WR {Math.round((data.wins / data.count) * 100)}% ({data.count}x)
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 font-mono font-bold ${
-                      data.netR >= 0 ? "text-emerald-400" : "text-rose-400"
-                    }`}
-                  >
-                    {data.netR >= 0 ? "+" : ""}
-                    {data.netR.toFixed(2)}R
-                  </span>
-                </div>
-              ))}
+            {/* Strategy Breakdown */}
+            <div className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-4">
+              <div className="mb-2.5 flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-sky-400" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                  Per Strategi
+                </h3>
+              </div>
+              <div className="space-y-1.5">
+                {analytics.strategies.length === 0 ? (
+                  <p className="text-xs text-slate-500">Belum ada data.</p>
+                ) : (
+                  analytics.strategies.map(([strat, data]) => (
+                    <div
+                      key={strat}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-[#090d14] px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="truncate text-slate-200">{strat}</span>
+                      <span
+                        className={`shrink-0 font-mono font-bold ${
+                          data.netR >= 0 ? "text-emerald-400" : "text-rose-400"
+                        }`}
+                      >
+                        {data.netR >= 0 ? "+" : ""}
+                        {data.netR.toFixed(1)}R
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -245,12 +301,27 @@ export default function JournalPage() {
 
       {/* Trade Log Cards */}
       <div className="space-y-3">
-        {filtered.length === 0 ? (
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-slate-200">
+            Riwayat Trade {selectedDate ? `(Tanggal ${selectedDate})` : `(${displayedEntries.length})`}
+          </h2>
+          {selectedDate && (
+            <button
+              onClick={() => setSelectedDate(null)}
+              className="text-xs font-medium text-emerald-400 hover:text-emerald-300"
+            >
+              Tampilkan Semua Tanggal
+            </button>
+          )}
+        </div>
+
+        {displayedEntries.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-800 bg-[#0e131c] p-10 text-center text-xs text-slate-500">
-            Belum ada catatan trade. Klik &ldquo;Catat Trade&rdquo; untuk mulai mencatat jurnal.
+            Belum ada catatan trade {selectedDate ? `pada tanggal ${selectedDate}` : ""}. Klik
+            &ldquo;Catat Trade&rdquo; untuk menambah.
           </div>
         ) : (
-          filtered.map((entry) => (
+          displayedEntries.map((entry) => (
             <div
               key={entry.id}
               className="rounded-2xl border border-slate-800/90 bg-[#0e131c] p-4 transition hover:border-slate-700"
@@ -313,13 +384,16 @@ export default function JournalPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="rounded-lg p-1.5 text-sky-400 hover:bg-slate-800"
-                        title="Buka Link Screenshot Chart"
+                        title="Buka Link Chart"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                     )}
                     <button
-                      onClick={() => setEditing(entry)}
+                      onClick={() => {
+                        setImgStatus(null);
+                        setEditing(entry);
+                      }}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -334,15 +408,58 @@ export default function JournalPage() {
                 </div>
               </div>
 
-              {(entry.beforeNote || entry.afterNote) && (
+              {(entry.beforeNote || entry.afterNote || entry.beforeImage || entry.afterImage) && (
                 <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-slate-800/70 pt-3 sm:grid-cols-2">
                   <div className="rounded-xl bg-[#090d14] p-2.5 text-xs">
                     <span className="font-semibold text-sky-400">Before (Alasan Entry):</span>
                     <p className="mt-0.5 text-slate-300">{entry.beforeNote || "-"}</p>
+                    {entry.beforeImage && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightbox({
+                            src: entry.beforeImage!,
+                            title: `${entry.pair} (${entry.date}) — Chart Before`,
+                          })
+                        }
+                        className="group relative mt-2 block w-full overflow-hidden rounded-lg border border-slate-800"
+                      >
+                        <img
+                          src={entry.beforeImage}
+                          alt="Before chart"
+                          className="max-h-40 w-full object-cover transition group-hover:scale-[1.02]"
+                        />
+                        <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-2 py-0.5 text-[10px] text-slate-200">
+                          <ZoomIn className="h-3 w-3" /> Zoom
+                        </span>
+                      </button>
+                    )}
                   </div>
+
                   <div className="rounded-xl bg-[#090d14] p-2.5 text-xs">
                     <span className="font-semibold text-amber-400">After (Evaluasi):</span>
                     <p className="mt-0.5 text-slate-300">{entry.afterNote || "-"}</p>
+                    {entry.afterImage && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLightbox({
+                            src: entry.afterImage!,
+                            title: `${entry.pair} (${entry.date}) — Chart After`,
+                          })
+                        }
+                        className="group relative mt-2 block w-full overflow-hidden rounded-lg border border-slate-800"
+                      >
+                        <img
+                          src={entry.afterImage}
+                          alt="After chart"
+                          className="max-h-40 w-full object-cover transition group-hover:scale-[1.02]"
+                        />
+                        <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-2 py-0.5 text-[10px] text-slate-200">
+                          <ZoomIn className="h-3 w-3" /> Zoom
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -351,7 +468,7 @@ export default function JournalPage() {
         )}
       </div>
 
-      {/* Add / Edit Modal */}
+      {/* Add / Edit Modal with Ctrl+V Screenshot Paste */}
       {editing && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
@@ -360,7 +477,7 @@ export default function JournalPage() {
           <form
             onSubmit={handleSave}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-800 bg-[#0e131c] p-5 shadow-2xl"
+            className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-800 bg-[#0e131c] p-5 shadow-2xl"
           >
             <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="text-sm font-bold text-slate-100">Simpan Catatan Jurnal Trade</h3>
@@ -547,9 +664,112 @@ export default function JournalPage() {
                 </div>
               </div>
 
+              {/* Paste (Ctrl+V) or Upload Screenshot Before & After */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div
+                  tabIndex={0}
+                  onPaste={(e) => handlePasteSlot("beforeImage", e)}
+                  className="rounded-xl border border-dashed border-sky-500/35 bg-[#090d14] p-3 outline-none focus:border-sky-400"
+                >
+                  <div className="mb-1.5 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-sky-400">Screenshot Chart BEFORE</span>
+                    {editing.beforeImage && (
+                      <button
+                        type="button"
+                        onClick={() => setEditing({ ...editing, beforeImage: undefined })}
+                        className="text-[10px] text-rose-400 hover:underline"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                  {editing.beforeImage ? (
+                    <img
+                      src={editing.beforeImage}
+                      alt="Before preview"
+                      className="max-h-28 w-full rounded-lg object-cover"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-4 text-center text-[11px] text-slate-400">
+                      <ImagePlus className="mb-1 h-5 w-5 text-sky-400/70" />
+                      <span>Klik kotak ini lalu tekan Ctrl + V</span>
+                      <button
+                        type="button"
+                        onClick={() => beforeFileRef.current?.click()}
+                        className="mt-1 text-sky-400 underline"
+                      >
+                        atau pilih file gambar
+                      </button>
+                    </div>
+                  )}
+                  <input
+                    ref={beforeFileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) attachCompressedImage("beforeImage", f);
+                    }}
+                  />
+                </div>
+
+                <div
+                  tabIndex={0}
+                  onPaste={(e) => handlePasteSlot("afterImage", e)}
+                  className="rounded-xl border border-dashed border-amber-500/35 bg-[#090d14] p-3 outline-none focus:border-amber-400"
+                >
+                  <div className="mb-1.5 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-amber-400">Screenshot Chart AFTER</span>
+                    {editing.afterImage && (
+                      <button
+                        type="button"
+                        onClick={() => setEditing({ ...editing, afterImage: undefined })}
+                        className="text-[10px] text-rose-400 hover:underline"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                  {editing.afterImage ? (
+                    <img
+                      src={editing.afterImage}
+                      alt="After preview"
+                      className="max-h-28 w-full rounded-lg object-cover"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-4 text-center text-[11px] text-slate-400">
+                      <ImagePlus className="mb-1 h-5 w-5 text-amber-400/70" />
+                      <span>Klik kotak ini lalu tekan Ctrl + V</span>
+                      <button
+                        type="button"
+                        onClick={() => afterFileRef.current?.click()}
+                        className="mt-1 text-amber-400 underline"
+                      >
+                        atau pilih file gambar
+                      </button>
+                    </div>
+                  )}
+                  <input
+                    ref={afterFileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) attachCompressedImage("afterImage", f);
+                    }}
+                  />
+                </div>
+              </div>
+
+              {imgStatus && (
+                <p className="font-mono text-[11px] text-emerald-400">{imgStatus}</p>
+              )}
+
               <div>
                 <label className="mb-1 block text-xs text-slate-400">
-                  Link Screenshot Chart TradingView (Opsional)
+                  Link Chart TradingView (Opsional)
                 </label>
                 <input
                   value={editing.chartUrl ?? ""}
@@ -571,7 +791,7 @@ export default function JournalPage() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs text-amber-400">
-                    After (Evaluasi & Pelajaran)
+                    After (Evaluasi &amp; Pelajaran)
                   </label>
                   <textarea
                     rows={3}
@@ -599,6 +819,34 @@ export default function JournalPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Full-Size Screenshot Lightbox */}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          onClick={() => setLightbox(null)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-700 bg-[#0e131c] p-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between px-1">
+              <p className="font-mono text-xs font-bold text-slate-200">{lightbox.title}</p>
+              <button
+                onClick={() => setLightbox(null)}
+                className="rounded-lg bg-slate-800 p-1 text-slate-300 hover:bg-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <img
+              src={lightbox.src}
+              alt={lightbox.title}
+              className="max-h-[82vh] w-full rounded-xl object-contain"
+            />
+          </div>
         </div>
       )}
     </div>

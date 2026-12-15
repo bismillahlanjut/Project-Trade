@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useTradeVault } from "@/context/TradeVaultContext";
 import { EquityCurveChart } from "@/components/EquityCurveChart";
+import { SessionTimelineWidget } from "@/components/SessionTimelineWidget";
 
 export default function DashboardPage() {
   const { state } = useTradeVault();
@@ -108,6 +109,9 @@ export default function DashboardPage() {
           </div>
         </div>
       </section>
+
+      {/* Live 24-Hour WIB Session Timeline & Killzone Countdown */}
+      <SessionTimelineWidget />
 
       {/* KPI Metrics Row */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">

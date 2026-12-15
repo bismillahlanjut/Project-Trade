@@ -12,9 +12,11 @@ import {
   Trash2,
   Coins,
   DollarSign,
+  ShieldAlert,
 } from "lucide-react";
 import { useTradeVault } from "@/context/TradeVaultContext";
 import { ChecklistItem, MarketType, SingleMarket } from "@/types/trading";
+import { RiskGuardSimulator } from "@/components/RiskGuardSimulator";
 
 const FOREX_PRESETS = [
   { label: "Major (EURUSD / GBPUSD / AUDUSD)", pipValuePerLot: 10 },
@@ -26,11 +28,11 @@ const FOREX_PRESETS = [
 function ToolsContent() {
   const searchParams = useSearchParams();
   const { state, addChecklistItem, deleteChecklistItem } = useTradeVault();
-  const [activeTab, setActiveTab] = useState<"forex" | "crypto" | "checklist">("forex");
+  const [activeTab, setActiveTab] = useState<"forex" | "crypto" | "checklist" | "guard">("forex");
 
   useEffect(() => {
     const t = searchParams.get("tab");
-    if (t === "checklist" || t === "crypto" || t === "forex") {
+    if (t === "checklist" || t === "crypto" || t === "forex" || t === "guard") {
       setActiveTab(t);
     }
   }, [searchParams]);
@@ -198,7 +200,21 @@ function ToolsContent() {
           <CheckSquare className="h-3.5 w-3.5" />
           Pre-Trade Checklist
         </button>
+        <button
+          onClick={() => setActiveTab("guard")}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition sm:flex-none ${
+            activeTab === "guard"
+              ? "bg-rose-500 text-white"
+              : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
+          }`}
+        >
+          <ShieldAlert className="h-3.5 w-3.5" />
+          Drawdown Guard &amp; Expectancy
+        </button>
       </div>
+
+      {/* DRAWDOWN GUARD & EXPECTANCY SIMULATOR */}
+      {activeTab === "guard" && <RiskGuardSimulator />}
 
       {/* FOREX CALCULATOR */}
       {activeTab === "forex" && (

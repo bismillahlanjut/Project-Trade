@@ -70,6 +70,22 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         kind: "tool",
       },
       {
+        id: "tool-guard",
+        title: "Drawdown Guard (Circuit Breaker) & Simulator Expectancy",
+        subtitle: "Batas Daily Loss / Prop Firm, compounding 12 bulan & tabel recovery drawdown",
+        badge: "Risk Guard",
+        href: "/tools?tab=guard",
+        kind: "tool",
+      },
+      {
+        id: "tool-calendar",
+        title: "Kalender Ekonomi Real-Time (WIB) & Correlation Guard",
+        subtitle: "Jadwal news High-Impact USD/EUR/GBP/JPY, Forex Heatmap & anti double-risk",
+        badge: "News",
+        href: "/fundamental",
+        kind: "fundamental",
+      },
+      {
         id: "tool-cheatsheet",
         title: "Cheatsheet Chart Real vs Teori & Checklist Skenario Sesi (WIB)",
         subtitle: "Panduan baca chart asli, jebakan lapangan, dan checklist sesi Asia/London/NY/Crypto",
